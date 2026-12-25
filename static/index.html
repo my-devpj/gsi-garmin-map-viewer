@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GSI Garmin Map Viewer — Web Map &amp; Fenix 8 Preview</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="ui-dark">
+  <!-- Chrome-like Browser Shell -->
+  <div id="browser-shell">
+    <!-- Top Tab Strip -->
+    <header id="tab-strip">
+      <div class="window-brand" title="Garmin IMG Preview Viewer">
+        <span class="brand-dot"></span>
+        <span class="brand-title">Garmin IMG</span>
+      </div>
+      <div id="tabs-container" role="tablist"></div>
+      <button id="btn-new-tab" class="tab-add-btn" title="新しいタブで別の .img を開く (Ctrl+T)">＋</button>
+      <div class="tab-strip-spacer"></div>
+      <div class="top-right-badges">
+        <span id="status-perf" class="perf-pill" title="パース / クエリ時間">Ready</span>
+      </div>
+    </header>
+
+    <!-- Chrome-like Navigation / Omnibar Toolbar -->
+    <div id="nav-toolbar">
+      <div class="nav-group">
+        <button id="btn-back" class="icon-btn" title="前の表示位置に戻る (Alt+←)" disabled>←</button>
+        <button id="btn-forward" class="icon-btn" title="次の表示位置に進む (Alt+→)" disabled>→</button>
+        <button id="btn-reload" class="icon-btn" title=".img をディスクから再読み込み (R)">↻</button>
+        <button id="btn-home" class="icon-btn" title="地図全体を表示 (0)">⌂</button>
+      </div>
+
+      <!-- Editable Omnibar (URL + Label Search + Lat/Lon Jump) -->
+      <div class="omnibar-wrap">
+        <span class="omnibar-icon" id="omnibar-scheme-icon">🗺</span>
+        <input
+          id="omnibar"
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="地名検索（例: 霞沢岳 / 鎌倉）または 緯度,経度（例: 36.208, 137.686）..."
+        />
+        <button id="btn-omnibar-clear" class="omnibar-clear hidden" title="クリア">×</button>
+        <div id="omnibar-dropdown" class="omnibar-dropdown hidden"></div>
+      </div>
+
+      <!-- View Mode Switcher -->
+      <div class="segmented" role="group" aria-label="表示モード">
+        <button class="seg-btn active" data-mode="browser" title="地理院地図Web風の四角い地図ビュー (1)">🗺 Web地図</button>
+        <button class="seg-btn" data-mode="fenix8" title="Garmin Fenix 8 (454×454 円形 AMOLED) (2)">⌚ Fenix 8</button>
+        <button class="seg-btn" data-mode="split" title="Web地図 + Fenix 8 同期2画面表示 (3)">◫ 2画面</button>
+      </div>
+
+      <!-- Day / Night AMOLED Toggle -->
+      <button id="btn-theme" class="action-pill" title="Day / Night 切替 (D)">
+        <span id="theme-icon">☀</span>
+        <span id="theme-label">Day</span>
+      </button>
+
+      <!-- Open Local File -->
+      <button id="btn-upload" class="action-pill" title="ローカルの .img ファイルを開く（ドラッグ＆ドロップ対応）">
+        📂 開く
+      </button>
+      <input id="file-input" type="file" accept=".img,.IMG" class="hidden" />
+
+      <!-- DevTools Inspector Drawer Toggle -->
+      <button id="btn-inspector" class="icon-btn active" title="インスペクタパネル切替 (I)">◧</button>
+    </div>
+
+    <!-- Chrome-like Bookmarks / Quick IMG File Bar -->
+    <div id="bookmarks-bar">
+      <span class="bookmarks-label">.img Files:</span>
+      <div id="bookmarks-list"></div>
+      <button id="btn-refresh-files" class="bm-refresh" title="フォルダ内の .img 一覧を再スキャン">🔄</button>
+    </div>
+
+    <!-- Main Workspace -->
+    <div id="workspace">
+      <!-- Map Stage -->
+      <main id="map-stage" class="mode-browser">
+        <!-- GSI-style Rectangular Web Map Canvas Pane -->
+        <section id="browser-pane" class="map-pane">
+          <canvas id="browser-canvas"></canvas>
+
+          <!-- Center Crosshair (GSI Map style) -->
+          <div id="browser-crosshair" class="browser-crosshair" aria-hidden="true"></div>
+
+          <!-- Top-Left GSI-style Compact Quick Bar -->
+          <div class="webmap-topleft">
+            <select id="webmap-file-select" class="wm-select" title="表示する .img ファイルを選択"></select>
+            <div class="wm-layer-wrap">
+              <button id="btn-wm-layers" class="wm-pill" title="Draw-Priority レイヤー ON/OFF">🗂 レイヤー</button>
+              <div id="wm-layers-popover" class="wm-popover hidden"></div>
+            </div>
+            <button id="btn-wm-zen" class="wm-pill" title="上部バーを隠して純粋な地図ボックス表示にする (F)">⛶ 地図のみ</button>
+          </div>
+
+          <!-- Top-Right Map Controls -->
+          <div class="floating-controls">
+            <button class="fc-btn" data-action="zoom-in" title="ズームイン (+)">＋</button>
+            <button class="fc-btn" data-action="zoom-out" title="ズームアウト (-)">－</button>
+            <button class="fc-btn" data-action="fit" title="地図全体を表示 (0)">⊡</button>
+            <button class="fc-btn" data-action="theme" title="Day / Night 切替 (D)" id="fc-theme-btn">☀</button>
+            <button class="fc-btn active" data-action="crosshair" title="中心十字線 ON/OFF" id="fc-crosshair-btn">┼</button>
+            <button class="fc-btn" data-action="to-fenix" title="Fenix 8 円形モードへ切替">⌚</button>
+          </div>
+
+          <!-- Bottom-Left GSI-style Scale & Coordinates HUD -->
+          <div id="browser-hud-bottom" class="browser-hud-bottom">
+            <div class="scale-bar-wrap">
+              <div id="browser-scale-bar" class="scale-bar-line"></div>
+              <span id="browser-scale-text">200 m</span>
+            </div>
+            <span id="browser-coords" class="hud-mono">36.20833, 137.68681</span>
+            <span id="browser-level-badge" class="hud-badge" title="クリックで最精細(24b)/自動を切替">bits 24</span>
+          </div>
+        </section>
+
+        <!-- Fenix 8 Circular 454x454 AMOLED Watch Pane -->
+        <section id="fenix-pane" class="map-pane">
+          <div class="fenix-stage-toolbar">
+            <span class="fenix-model-tag">GARMIN FĒNIX 8 · 51mm AMOLED · 454×454 px</span>
+            <div class="fenix-scale-btns">
+              <button class="mini-btn" data-watch-scale="0.55" title="実機サイズ感に近い縮小表示 (約55%)">実寸風</button>
+              <button class="mini-btn" data-watch-scale="0.75" title="75%表示">0.75×</button>
+              <button class="mini-btn active" data-watch-scale="1" title="実ピクセル 1:1 (454×454 CSS px)">1:1</button>
+              <button class="mini-btn" data-watch-scale="1.25" title="1.25倍拡大表示">1.25×</button>
+            </div>
+          </div>
+
+          <div id="fenix-watch-rig" class="fenix-watch-rig">
+            <!-- Strap hints -->
+            <div class="watch-strap strap-top"></div>
+            <div class="watch-strap strap-bottom"></div>
+
+            <!-- 5 Physical Fenix 8 Buttons -->
+            <button class="hw-btn hw-light" data-hw="light" title="LIGHT: Day / Night 切替">
+              <span>LIGHT</span>
+            </button>
+            <button class="hw-btn hw-up" data-hw="up" title="UP·MENU: ズームイン (+)">
+              <span>UP +</span>
+            </button>
+            <button class="hw-btn hw-down" data-hw="down" title="DOWN: ズームアウト (-)">
+              <span>DN −</span>
+            </button>
+            <button class="hw-btn hw-start" data-hw="start" title="START·STOP: HUD / 中央リセット">
+              <span>START</span>
+            </button>
+            <button class="hw-btn hw-back" data-hw="back" title="BACK·LAP: 全体表示にリセット">
+              <span>BACK</span>
+            </button>
+
+            <!-- Titanium Bezel & 454x454 Circular AMOLED Screen -->
+            <div class="watch-bezel">
+              <div class="bezel-ticks"></div>
+              <div class="bezel-label bezel-top">FĒNIX 8</div>
+              <div class="bezel-label bezel-bottom">AMOLED · SAPPHIRE</div>
+              <div class="amoled-screen" id="amoled-screen">
+                <canvas id="fenix-canvas" width="454" height="454"></canvas>
+                <!-- Fenix 8 On-Screen HUD -->
+                <div id="fenix-hud" class="fenix-hud">
+                  <div class="fenix-north">▲<span>N</span></div>
+                  <div class="fenix-scale-pill">
+                    <div id="fenix-scale-bar" class="fenix-scale-line"></div>
+                    <span id="fenix-scale-text">200m</span>
+                  </div>
+                  <div class="fenix-zoom-pill" id="fenix-zoom-pill">24b · Day</div>
+                  <div class="fenix-crosshair" aria-hidden="true"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="fenix-hint">
+            ドラッグでパン / ホイールでズーム / クリックで地物インスペクト / 側面ボタン操作対応
+          </div>
+        </section>
+
+        <!-- Drag & Drop Overlay -->
+        <div id="drop-overlay" class="drop-overlay hidden">
+          <div class="drop-card">
+            <div class="drop-icon">🗺️</div>
+            <div class="drop-title">.img ファイルをドロップしてプレビュー</div>
+            <div class="drop-sub">mkgmap 生成の非暗号化 gmapsupp.img（TRE/RGN/LBL/TYP）対応</div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right DevTools-style Inspector Drawer -->
+      <aside id="inspector-drawer">
+        <div class="drawer-tabs">
+          <button class="dtab active" data-dtab="layers">Layers</button>
+          <button class="dtab" data-dtab="inspect">Inspect</button>
+          <button class="dtab" data-dtab="typ">TYP</button>
+          <button class="dtab" data-dtab="info">IMG Info</button>
+        </div>
+
+        <!-- Tab 1: Layers & Rendering Controls -->
+        <div class="dpanel active" id="dpanel-layers">
+          <div class="panel-section">
+            <div class="section-head">
+              <span>Draw-Priority レイヤー</span>
+              <div class="section-actions">
+                <button id="btn-layers-all" class="link-btn">全ON</button>
+                <button id="btn-layers-none" class="link-btn">全OFF</button>
+              </div>
+            </div>
+            <div id="layers-list" class="layers-list"></div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head"><span>TRE ズームレベル (bits)</span></div>
+            <div id="bits-selector" class="bits-selector"></div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head"><span>線幅スケール (Fenix 8 DPI 補正)</span></div>
+            <div id="linescale-selector" class="bits-selector">
+              <button class="mini-btn active" data-line-scale="auto" title="Web地図は Bitmap 0.5×（ベース風）、Fenix 8 は Vector 2.0×（実機準拠）">Auto</button>
+              <button class="mini-btn" data-line-scale="fenix2x" title="Fenix 8 実機挙動: ベクタ線 2.0× / ビットマップ線 1.0×">Fenix 2×</button>
+              <button class="mini-btn" data-line-scale="bmp05x" title="Web スリム表示: ベクタ線 1.0× / ビットマップ線 0.5×">Bmp 0.5×</button>
+              <button class="mini-btn" data-line-scale="raw" title="無補正 (1:1): ベクタ線 1.0× / ビットマップ線 1.0×">Raw 1:1</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head"><span>表示オプション</span></div>
+            <label class="opt-row">
+              <input type="checkbox" id="opt-labels" checked />
+              <span>日本語ラベル描画 (CP932 / UTF-8)</span>
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt-icons" checked />
+              <span>TYP POI アイコン描画</span>
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt-patterns" checked />
+              <span>TYP ビットマップパターン（湿地・崖・鉄道等）</span>
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt-contour-meters" checked />
+              <span>等高線ラベルをメートル換算表示 (ft → m)</span>
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt-hud" checked />
+              <span>Fenix 8 HUD（方位・スケール・照準）</span>
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt-watch-ring" />
+              <span>Browser画面に 454px 円形ガイド枠を表示</span>
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt-subdivs" />
+              <span>TRE Subdivision 分割グリッドを表示 (G)</span>
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt-nolabel" />
+              <span>NoLabel 設定のラベルも強制表示（デバッグ）</span>
+            </label>
+          </div>
+
+          <div class="panel-section stats-box">
+            <div class="section-head"><span>現在のビューポート統計</span></div>
+            <div id="viewport-stats" class="kv-grid"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Click-to-Inspect Feature -->
+        <div class="dpanel" id="dpanel-inspect">
+          <div class="panel-section">
+            <div class="section-head"><span>クリック地点の Garmin 地物</span></div>
+            <div id="inspect-empty" class="muted-note">
+              地図上をクリックすると、その位置にある Point / Polyline / Polygon の
+              Type ID・Draw Priority・TYP定義・LBL文字列を表示します。
+            </div>
+            <div id="inspect-results"></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: TYP Stylesheet Explorer -->
+        <div class="dpanel" id="dpanel-typ">
+          <div class="panel-section">
+            <input id="typ-search" type="text" class="panel-input" placeholder="TYP フィルタ (例: 0x10101, 建物, 湿地, 神社)..." />
+            <div class="typ-filter-bar">
+              <button class="mini-btn active" data-typ-kind="all">All</button>
+              <button class="mini-btn" data-typ-kind="polygons">Poly</button>
+              <button class="mini-btn" data-typ-kind="lines">Line</button>
+              <button class="mini-btn" data-typ-kind="points">Point</button>
+              <button id="btn-typ-clear-hl" class="link-btn hidden">強調解除</button>
+            </div>
+          </div>
+          <div id="typ-list" class="typ-list"></div>
+        </div>
+
+        <!-- Tab 4: IMG Container & Subfiles Info -->
+        <div class="dpanel" id="dpanel-info">
+          <div class="panel-section">
+            <div class="section-head"><span>IMG コンテナ情報</span></div>
+            <div id="img-meta-kv" class="kv-grid"></div>
+          </div>
+          <div class="panel-section">
+            <div class="section-head"><span>内蔵サブファイル (FAT)</span></div>
+            <div id="subfiles-list" class="subfiles-list"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Chrome-like Status Bar -->
+    <footer id="status-bar">
+      <span id="status-left">Loading...</span>
+      <span id="status-center"></span>
+      <span id="status-right">Shortcuts: [1/2/3] Mode · [F] 地図のみ · [D] Day/Night · [I] Panel · [R] Reload</span>
+    </footer>
+  </div>
+
+  <!-- New Tab / File Picker Modal -->
+  <div id="file-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>新しいタブで .img を開く</span>
+        <button id="btn-modal-close" class="icon-btn">×</button>
+      </div>
+      <div id="modal-files-list" class="modal-files-list"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
