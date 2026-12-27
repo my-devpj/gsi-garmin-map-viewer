@@ -555,8 +555,11 @@
     return isFenix ? { vecScale: 2.0, bmpScale: 1.0 } : { vecScale: 1.0, bmpScale: 0.5 };
   }
 
-  function drawBitmapStampedPolyline(ctx, ptsX, ptsY, img, segCount, bmpScale = 1.0) {
-    // Stamp 32xH line pattern image tangent-aligned along polyline segments
+  function drawBitmapStampedPolyline(ctx, ptsX, ptsY, img, segCount, bmpScale = 1.0, flipY = true) {
+    // Stamp 32xH line pattern image tangent-aligned along polyline segments.
+    // On Garmin Fenix 8 hardware, UseOrientation=Y line XPMs draw row 0 on the
+    // RIGHT side (+Y in screen-space rotated coords) and row H-1 on the LEFT (-Y)
+    // of the polyline travel direction, so flip Y when flipY is true.
     const patW = Math.max(4, (img.width || 32) * bmpScale);
     const patH = Math.max(1, (img.height || 4) * bmpScale);
     const halfH = patH / 2;
@@ -578,6 +581,9 @@
       ctx.beginPath();
       ctx.rect(0, -halfH - 0.5, segLen, patH + 1);
       ctx.clip();
+      if (flipY) {
+        ctx.scale(1, -1);
+      }
 
       let pos = -carry;
       while (pos < segLen) {
@@ -856,7 +862,7 @@
               } else {
                 const lImg = isNight ? tab.assets.lineImgsNight.get(pl.t) : tab.assets.lineImgsDay.get(pl.t);
                 if (lImg) {
-                  drawBitmapStampedPolyline(ctx, xs, ys, lImg, nPts - 1, bmpScale);
+                  drawBitmapStampedPolyline(ctx, xs, ys, lImg, nPts - 1, bmpScale, st.useOrientation !== false);
                 } else {
                   ctx.setLineDash([]);
                   ctx.lineCap = "butt";
@@ -869,7 +875,7 @@
             } else if (pInfo.kind === "bitmap") {
               const lImg = isNight ? tab.assets.lineImgsNight.get(pl.t) : tab.assets.lineImgsDay.get(pl.t);
               if (lImg && maxX - minX + maxY - minY > 4) {
-                drawBitmapStampedPolyline(ctx, xs, ys, lImg, nPts - 1, bmpScale);
+                drawBitmapStampedPolyline(ctx, xs, ys, lImg, nPts - 1, bmpScale, st.useOrientation !== false);
               } else {
                 ctx.setLineDash([]);
                 ctx.lineCap = "butt";

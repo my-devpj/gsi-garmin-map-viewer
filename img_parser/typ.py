@@ -428,6 +428,9 @@ def parse_typ(data: bytes) -> TypStyles:
             p += 2
             dn = bool(fl & 1)
             arr_lines = (fl >> 3) & 0x1F
+            # In Garmin TYP binary (verified against mkgmap TypLine.write),
+            # bit 9 (0x200) is set when UseOrientation=N (no rotation).
+            use_orientation = not bool(fl & 0x200)
 
             day_fg_hex, day_fg_rgb = _bgr_hex(data, p)
             p += 3
@@ -495,6 +498,7 @@ def parse_typ(data: bytes) -> TypStyles:
                 "totalWidth": total_width,
                 "borderWidth": border_width,
                 "arrayLines": arr_lines,
+                "useOrientation": use_orientation,
                 "patternInfo": pattern_info,
                 "dayPattern": day_pat,
                 "nightPattern": night_pat,

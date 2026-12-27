@@ -160,12 +160,18 @@ def build_synthetic_typ() -> bytes:
     s2.extend(bytes([0x20, 0x20, 0x20]))  # nightBg BGR = #202020
     s2.extend(bytes([5, 7]))  # lineWidth=5, totalWidth=7
 
-    # Line 1: stripes bridge (0x1050a), arr=4, rows=[0, 1, 1, 0], dayFg=#FFFF00, dayBg=#404040
+    # Line 1: stripes bridge (0x1050a), arr=4, rows=[0, 1, 1, 0], dayFg=#FFFF00, dayBg=#404040, UseOrientation=Y (bit9=0)
     off_l1 = len(s2)
     s2.extend(struct.pack("<H", (4 << 3)))  # bit0=0 (shared day/night), bit1=0 (bg present), arr=4
     s2.extend(bytes([0x00, 0xFF, 0xFF]))  # fg BGR = #FFFF00
     s2.extend(bytes([0x40, 0x40, 0x40]))  # bg BGR = #404040
     s2.extend(struct.pack("<IIII", 0x00000000, 0xFFFFFFFF, 0xFFFFFFFF, 0x00000000))
+
+    # Line 2: bitmap line (0x1061d) with UseOrientation=N (bit 9 / 0x200 set)
+    off_l2 = len(s2)
+    s2.extend(struct.pack("<H", (2 << 3) | 0x0200 | 0x0002))  # arr=2, no bg, UseOrientation=N
+    s2.extend(bytes([0x30, 0x30, 0x30]))  # fg BGR = #303030
+    s2.extend(struct.pack("<II", 0x0F0F0F0F, 0xFFFFFFFF))
 
     # Section 3: 1 Polygon (0x10101 water: dayFg=#BED2FF, nightFg=#183254)
     s3 = bytearray()
@@ -176,8 +182,12 @@ def build_synthetic_typ() -> bytes:
     # Tables (1-byte offsets since each section < 0xFF)
     # Point 0x11001 -> raw_t = (0x110 << 5) | 1 = 0x2201
     s4 = struct.pack("<HB", (0x110 << 5) | 1, 0)
-    # Lines 0x10609 -> (0x106<<5)|9, 0x1050a -> (0x105<<5)|10
-    s5 = struct.pack("<HB", (0x106 << 5) | 9, off_l0) + struct.pack("<HB", (0x105 << 5) | 10, off_l1)
+    # Lines 0x10609 -> (0x106<<5)|9, 0x1050a -> (0x105<<5)|10, 0x1061d -> (0x106<<5)|29
+    s5 = (
+        struct.pack("<HB", (0x106 << 5) | 9, off_l0)
+        + struct.pack("<HB", (0x105 << 5) | 10, off_l1)
+        + struct.pack("<HB", (0x106 << 5) | 29, off_l2)
+    )
     # Polygon 0x10101 -> (0x101<<5)|1
     s6 = struct.pack("<HB", (0x101 << 5) | 1, 0)
     # Draw order: level 1 = 0x4b, level 2 = 0x10101
@@ -315,10 +325,16 @@ class TestImgParser(unittest.TestCase):
         self.assertEqual(road["dayFg"], "#FFFF00")
         self.assertEqual(road["dayBg"], "#606060")
 
-        # Stripes bridge line
+        # Stripes bridge line (UseOrientation=Y -> bit9=0 -> useOrientation=True)
         bridge = typ.lines[0x1050A]
         self.assertEqual(bridge["patternInfo"]["kind"], "stripes")
         self.assertEqual(bridge["patternInfo"]["rows"], [0, 1, 1, 0])
+        self.assertTrue(bridge["useOrientation"])
+
+        # Bitmap line with UseOrientation=N (bit9=1 -> useOrientation=False)
+        no_rot = typ.lines[0x1061D]
+        self.assertEqual(no_rot["patternInfo"]["kind"], "bitmap")
+        self.assertFalse(no_rot["useOrientation"])
 
         # Alpha4 point icon PNG output
         pt = typ.points[0x11001]
