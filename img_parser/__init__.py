@@ -125,7 +125,7 @@ class GarminImgMap:
     def _infer_layer_label(prio: int, tiles: List[TileData], transparent: bool) -> str:
         sample = tiles[0].mps_name.strip()
         suffix = sample.split()[-1] if sample else ""
-        if suffix in ("BG", "L1", "L2", "M0", "M1", "BASE", "CONTOUR"):
+        if suffix in ("BG", "C0", "C1", "L0", "L1", "L2", "L3", "M0", "M1", "BASE", "CONTOUR"):
             role = suffix
         elif not transparent:
             role = "Base / BG"
