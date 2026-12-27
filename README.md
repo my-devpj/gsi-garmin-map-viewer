@@ -1,5 +1,7 @@
 # GSI Garmin Map Viewer (`gsi-garmin-map-viewer`)
 
+**🇯🇵 日本語 README** | [🇺🇸 English README](README.en.md)
+
 [![CI](https://github.com/my-devpj/gsi-garmin-map-viewer/actions/workflows/ci.yml/badge.svg)](https://github.com/my-devpj/gsi-garmin-map-viewer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -34,10 +36,11 @@
   - **◫ 2画面**：左に広い Web 地図、右に Fenix 8 円形 AMOLED を並べてリアルタイム同期パン＆ズーム
 - **実機準拠のマルチレイヤー合成＆描画（4〜6 層対応）**：
   - 任意の複数層 `draw-priority`（例：`gsi-garmin-map` の 6 層構成 `P26 · BG` → `P27 · C0` → `P28 · Main` → `P29 · M0` → `P30 · L1` → `P31 · L2`）を自動検出
-  - Garmin 実機準拠の **グローバル 4 パス描画**（全層ポリゴン → 全層ポリライン［同層内 2 パス道路枠線・橋のオープンエンド `butt` 描画］→ 全層 POI アイコン → 衝突回避付きラベル）で合成
+  - Garmin 実機準拠の **グローバル 4 パス描画**（全層ポリゴン → 全層ポリライン［同層内 2 パス道路枠線・橋のオープンエンド `butt` 描画・Fenix 8 準拠の `UseOrientation=Y` XPM 上下向き］→ 全層 POI アイコン → 衝突回避付きラベル）で合成
   - **線幅スケール（Fenix 8 DPI 補正）**：`Auto`（Web地図: Bitmap 0.5× / Fenix 8: Vector 2.0×）、`Fenix 2×`、`Bmp 0.5×`、`Raw 1:1` をワンクリック切替
   - **Day / AMOLED Night 切替（`D` キー）**：内蔵 TYP の Day/Night カラー・ビットマップパターン・夜間 POI アイコンに完全追従
-- **Chrome ライク UI ＆ 開発者向けインスペクタ**：
+- **Chrome ライク UI・日英切替 ＆ 開発者向けインスペクタ**：
+  - **日本語 / 英語 UI 切替（右上 `JP` / `EN` または `L` キー）**：初回はブラウザ言語を自動判定し、切替設定は `localStorage` に保存
   - **`🔗 位置同期`（`S` キー、デフォルト ON）**：別の `.img` へタブ切替・新規オープンしても、現在の表示中心座標・縮尺・Day/Night テーマをそのまま引き継いで同一エリアを即座に比較（表示中の座標が切替先 `.img` の範囲外の場合は自動で全体表示にフォールバック）
   - **2 段階ローディング表示**：大容量 `.img` の初回読み込み時は中央カード、パン／ズームによる追加タイル読み込み時は画面上部のコンパクトなピルで進捗を表示（高速クエリ時はチラつきを防止）
   - マルチタブでの複数 `.img` 比較、オムニバーでの地名検索（CP932 / UTF-8 / CP1252）＆座標ジャンプ、ディスク変更検知付き再読み込み（`R` キー）、ローカル `.img` のドラッグ＆ドロップ読み込み対応
@@ -93,6 +96,7 @@ python server.py --port 8765 --no-browser
 | `R` | 現在タブの `.img` をディスクから再読み込み |
 | `G` | TRE Subdivision 分割グリッド表示 ON/OFF |
 | `I` | 右インスペクタパネル開閉 |
+| `L` | UI 言語切替（`JP` / `EN`） |
 | `+` / `-` | ズームイン / ズームアウト |
 | `0` | 地図全体を表示 |
 | 矢印キー | 地図のパン移動 |

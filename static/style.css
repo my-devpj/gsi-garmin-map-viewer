@@ -173,7 +173,39 @@ html, body {
 .top-right-badges {
   display: flex;
   align-items: center;
+  gap: 8px;
   padding-bottom: 5px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 99px;
+  padding: 1px;
+  gap: 1px;
+}
+
+.lang-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.lang-btn:hover {
+  color: var(--text-primary);
+}
+
+.lang-btn.active {
+  background: var(--accent-bg);
+  color: var(--accent);
 }
 
 .perf-pill {

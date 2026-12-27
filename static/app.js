@@ -10,8 +10,209 @@
 "use strict";
 
 (() => {
+  function detectInitialLang() {
+    try {
+      const saved = localStorage.getItem("garmin_viewer_lang");
+      if (saved === "ja" || saved === "en") return saved;
+    } catch (_) {}
+    return (navigator.language || "ja").toLowerCase().startsWith("ja") ? "ja" : "en";
+  }
+
+  // ===== UI Localization (JA / EN) =====
+  const I18N = {
+    ja: {
+      newTabTitle: "新しいタブで別の .img を開く (Ctrl+T)",
+      perfTitle: "パース / クエリ時間",
+      navBack: "前の表示位置に戻る (Alt+←)",
+      navForward: "次の表示位置に進む (Alt+→)",
+      navReload: ".img をディスクから再読み込み (R)",
+      navHome: "地図全体を表示 (0)",
+      omnibarPlaceholder: "地名検索（例: 霞沢岳 / 鎌倉）または 緯度,経度（例: 36.208, 137.686）...",
+      clear: "クリア",
+      modeBrowser: "🗺 Web地図",
+      modeBrowserTitle: "地理院地図Web風の四角い地図ビュー (1)",
+      modeFenix: "⌚ Fenix 8",
+      modeFenixTitle: "Garmin Fenix 8 (454×454 円形 AMOLED) (2)",
+      modeSplit: "◫ 2画面",
+      modeSplitTitle: "Web地図 + Fenix 8 同期2画面表示 (3)",
+      syncView: "位置同期",
+      syncViewTitle: "別 .img に切り替えても表示エリア・縮尺を保持（範囲外は自動調整） (S)",
+      themeTitle: "Day / Night 切替 (D)",
+      openBtn: "📂 開く",
+      openBtnTitle: "ローカルの .img ファイルを開く（ドラッグ＆ドロップ対応）",
+      inspectorTitle: "インスペクタパネル切替 (I)",
+      refreshFilesTitle: "フォルダ内の .img 一覧を再スキャン",
+      selectImgTitle: "表示する .img ファイルを選択",
+      wmLayers: "🗂 レイヤー",
+      wmLayersTitle: "Draw-Priority レイヤー ON/OFF",
+      wmZenEnter: "⛶ 地図のみ",
+      wmZenExit: "✕ 通常表示",
+      wmZenTitle: "上部バーを隠して純粋な地図ボックス表示にする (F)",
+      zoomIn: "ズームイン (+)",
+      zoomOut: "ズームアウト (-)",
+      crosshairTitle: "中心十字線 ON/OFF",
+      toFenixTitle: "Fenix 8 円形モードへ切替",
+      levelBadgeTitle: "クリックで最精細(24b)/自動を切替",
+      watchRealSize: "実寸風",
+      watchRealSizeTitle: "実機サイズ感に近い縮小表示 (約55%)",
+      watch75Title: "75%表示",
+      watch100Title: "実ピクセル 1:1 (454×454 CSS px)",
+      watch125Title: "1.25倍拡大表示",
+      hwLight: "LIGHT: Day / Night 切替",
+      hwUp: "UP·MENU: ズームイン (+)",
+      hwDown: "DOWN: ズームアウト (-)",
+      hwStart: "START·STOP: HUD / 中央リセット",
+      hwBack: "BACK·LAP: 全体表示にリセット",
+      fenixHint: "ドラッグでパン / ホイールでズーム / クリックで地物インスペクト / 側面ボタン操作対応",
+      loadingMap: "地図データを読み込み中...",
+      loadingFile: "読み込み中: {name}",
+      loadingMetaSub: "FAT・TYP・タイルヘッダを解析しています...",
+      dropTitle: ".img ファイルをドロップしてプレビュー",
+      dropSub: "mkgmap 生成の非暗号化 gmapsupp.img（TRE/RGN/LBL/TYP）対応",
+      secLayers: "Draw-Priority レイヤー",
+      allOn: "全ON",
+      allOff: "全OFF",
+      secBits: "TRE ズームレベル (bits)",
+      secLineScale: "線幅スケール (Fenix 8 DPI 補正)",
+      lsAutoTitle: "Web地図は Bitmap 0.5×（ベース風）、Fenix 8 は Vector 2.0×（実機準拠）",
+      lsFenixTitle: "Fenix 8 実機挙動: ベクタ線 2.0× / ビットマップ線 1.0×",
+      lsBmpTitle: "Web スリム表示: ベクタ線 1.0× / ビットマップ線 0.5×",
+      lsRawTitle: "無補正 (1:1): ベクタ線 1.0× / ビットマップ線 1.0×",
+      secOptions: "表示オプション",
+      optLabels: "地図ラベル描画 (CP932 / UTF-8 / CP1252)",
+      optIcons: "TYP POI アイコン描画",
+      optPatterns: "TYP ビットマップパターン（湿地・崖・鉄道等）",
+      optContourMeters: "等高線ラベルをメートル換算表示 (ft → m)",
+      optHud: "Fenix 8 HUD（方位・スケール・照準）",
+      optWatchRing: "Browser画面に 454px 円形ガイド枠を表示",
+      optSubdivs: "TRE Subdivision 分割グリッドを表示 (G)",
+      optNoLabel: "NoLabel 設定のラベルも強制表示（デバッグ）",
+      secStats: "現在のビューポート統計",
+      secInspect: "クリック地点の Garmin 地物",
+      inspectEmpty: "地図上をクリックすると、その位置にある Point / Polyline / Polygon の Type ID・Draw Priority・TYP定義・LBL文字列を表示します。",
+      inspectCount: "📍 {lat}, {lon} ({count}件)",
+      inspectNoHits: "この位置にヒットする地物がありませんでした。",
+      typUndefined: "(TYP未定義)",
+      typSearchPlaceholder: "TYP フィルタ (例: 0x10101, 建物, 湿地, 神社)...",
+      clearHighlight: "強調解除",
+      secImgMeta: "IMG コンテナ情報",
+      secSubfiles: "内蔵サブファイル (FAT)",
+      subfileSummary: "種別サマリー (計 {total} ファイル)",
+      subfileListHead: "個別一覧{limit}",
+      subfileListLimit: " (先頭 {shown} 件)",
+      statusShortcuts: "Shortcuts: [1/2/3] Mode · [S] 位置同期 · [F] 地図のみ · [D] Day/Night · [R] Reload · [L] JP/EN",
+      modalNewTab: "新しいタブで .img を開く",
+      overviewBanner: "広域オーバービュー ({tiles} タイル) — ズームインまたはダブルクリックで詳細表示",
+      tabClose: "タブを閉じる",
+      bookmarkTitle: "{path} ({size}) — クリックで開く / 中クリックで新タブ",
+      omniJump: "📍 座標へ移動: {lat}, {lon}",
+      omniNoMatch: "「{q}」に一致するラベルが見つかりません",
+      noImgFiles: ".img が見つかりません — 画面へドラッグ＆ドロップ、または「📂 開く」で開けます",
+      syncOn: "🔗 位置同期 ON（.img 切替時にエリア・縮尺を保持）",
+      syncOff: "位置同期 OFF（各タブ独立）",
+      noMapLoaded: "地図が読み込まれていません。",
+      selectOrDrop: ".img ファイルを選択、またはここへドラッグ＆ドロップ",
+      langChanged: "表示言語を日本語に切り替えました",
+    },
+    en: {
+      newTabTitle: "Open another .img in a new tab (Ctrl+T)",
+      perfTitle: "Parse / query time",
+      navBack: "Back to previous view (Alt+←)",
+      navForward: "Forward to next view (Alt+→)",
+      navReload: "Reload .img from disk (R)",
+      navHome: "Fit full map extent (0)",
+      omnibarPlaceholder: "Search labels (e.g. Kamikochi / Kamakura) or lat,lon (e.g. 36.208, 137.686)...",
+      clear: "Clear",
+      modeBrowser: "🗺 Web Map",
+      modeBrowserTitle: "GSI-style rectangular Web Map view (1)",
+      modeFenix: "⌚ Fenix 8",
+      modeFenixTitle: "Garmin Fenix 8 (454×454 circular AMOLED) (2)",
+      modeSplit: "◫ Split",
+      modeSplitTitle: "Synchronized Web Map + Fenix 8 split view (3)",
+      syncView: "Sync View",
+      syncViewTitle: "Preserve center coordinates and zoom when switching between .img files (S)",
+      themeTitle: "Toggle Day / Night theme (D)",
+      openBtn: "📂 Open",
+      openBtnTitle: "Open a local .img file (drag & drop supported)",
+      inspectorTitle: "Toggle Inspector drawer (I)",
+      refreshFilesTitle: "Rescan folders for .img files",
+      selectImgTitle: "Select .img file to display",
+      wmLayers: "🗂 Layers",
+      wmLayersTitle: "Toggle Draw-Priority layers",
+      wmZenEnter: "⛶ Map Only",
+      wmZenExit: "✕ Exit Full",
+      wmZenTitle: "Hide top chrome for full-bleed map box (F)",
+      zoomIn: "Zoom in (+)",
+      zoomOut: "Zoom out (-)",
+      crosshairTitle: "Toggle center crosshair",
+      toFenixTitle: "Switch to Fenix 8 watch mode",
+      levelBadgeTitle: "Click to toggle finest (24b) / Auto level",
+      watchRealSize: "Life-size",
+      watchRealSizeTitle: "Scaled close to physical watch size (~55%)",
+      watch75Title: "75% scale",
+      watch100Title: "1:1 native pixels (454×454 CSS px)",
+      watch125Title: "1.25× enlarged view",
+      hwLight: "LIGHT: Toggle Day / Night",
+      hwUp: "UP·MENU: Zoom in (+)",
+      hwDown: "DOWN: Zoom out (-)",
+      hwStart: "START·STOP: Toggle HUD",
+      hwBack: "BACK·LAP: Reset to full extent",
+      fenixHint: "Drag to pan · Wheel to zoom · Click to inspect features · Side buttons interactive",
+      loadingMap: "Loading map data...",
+      loadingFile: "Loading: {name}",
+      loadingMetaSub: "Parsing FAT, TYP styles, and tile headers...",
+      dropTitle: "Drop a .img file to preview",
+      dropSub: "Supports unencrypted mkgmap gmapsupp.img (TRE/RGN/LBL/NET/TYP)",
+      secLayers: "Draw-Priority Layers",
+      allOn: "All ON",
+      allOff: "All OFF",
+      secBits: "TRE Zoom Level (bits)",
+      secLineScale: "Line Width Scale (Fenix 8 DPI)",
+      lsAutoTitle: "Web Map uses Bitmap 0.5× (slim); Fenix 8 uses Vector 2.0× (device-accurate)",
+      lsFenixTitle: "Fenix 8 hardware scaling: Vector 2.0× / Bitmap 1.0×",
+      lsBmpTitle: "Web slim scaling: Vector 1.0× / Bitmap 0.5×",
+      lsRawTitle: "Unscaled (1:1): Vector 1.0× / Bitmap 1.0×",
+      secOptions: "Display Options",
+      optLabels: "Map Labels (CP932 / UTF-8 / CP1252)",
+      optIcons: "TYP POI Icons",
+      optPatterns: "TYP Bitmap Patterns (wetlands, cliffs, rail)",
+      optContourMeters: "Convert Contour Labels to Meters (ft → m)",
+      optHud: "Fenix 8 HUD (north, scale, crosshair)",
+      optWatchRing: "Show 454px Circular Watch Guide in Web Map",
+      optSubdivs: "Show TRE Subdivision Grid (G)",
+      optNoLabel: "Force Show NoLabel Text (Debug)",
+      secStats: "Viewport Stats",
+      secInspect: "Inspected Garmin Features",
+      inspectEmpty: "Click anywhere on the map to inspect Point / Polyline / Polygon Type ID, Draw Priority, TYP style, and LBL text.",
+      inspectCount: "📍 {lat}, {lon} ({count} hit(s))",
+      inspectNoHits: "No features matched at this location.",
+      typUndefined: "(Undefined in TYP)",
+      typSearchPlaceholder: "Filter TYP (e.g. 0x10101, water, bridge, shrine)...",
+      clearHighlight: "Clear Highlight",
+      secImgMeta: "IMG Container Info",
+      secSubfiles: "Embedded Subfiles (FAT)",
+      subfileSummary: "Summary by type ({total} files total)",
+      subfileListHead: "Subfile list{limit}",
+      subfileListLimit: " (first {shown})",
+      statusShortcuts: "Shortcuts: [1/2/3] Mode · [S] Sync View · [F] Map Only · [D] Day/Night · [R] Reload · [L] JP/EN",
+      modalNewTab: "Open .img in New Tab",
+      overviewBanner: "Wide Overview ({tiles} tiles) — Zoom in or double-click for detailed view",
+      tabClose: "Close tab",
+      bookmarkTitle: "{path} ({size}) — Click to open / Middle-click for new tab",
+      omniJump: "📍 Jump to coordinates: {lat}, {lon}",
+      omniNoMatch: "No labels matching \"{q}\"",
+      noImgFiles: "No .img files found — drag & drop a .img file or click \"📂 Open\"",
+      syncOn: "🔗 Sync View ON (preserves area & zoom across .img switches)",
+      syncOff: "Sync View OFF (independent tabs)",
+      noMapLoaded: "No map loaded.",
+      selectOrDrop: "Select or drop a Garmin .img file",
+      langChanged: "Switched UI language to English",
+    },
+  };
+
   // ===== State =====
   const state = {
+    lang: detectInitialLang(),
     files: [],
     tabs: [],
     activeTabId: null,
@@ -63,6 +264,52 @@
   const fenixCtx = elFenixCanvas.getContext("2d");
 
   // ===== Utility Helpers =====
+  function t(key, vars = null) {
+    const dict = I18N[state.lang] || I18N.ja;
+    let s = dict[key] ?? I18N.ja[key] ?? key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        s = s.replaceAll(`{${k}}`, String(v));
+      }
+    }
+    return s;
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = state.lang;
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      el.title = t(el.dataset.i18nTitle);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      el.placeholder = t(el.dataset.i18nPlaceholder);
+    });
+    document.querySelectorAll(".lang-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.lang === state.lang);
+    });
+    const zenBtn = $("btn-wm-zen");
+    if (zenBtn) {
+      zenBtn.textContent = state.zenMode ? t("wmZenExit") : t("wmZenEnter");
+    }
+    renderTabs();
+    renderBookmarks();
+    syncUIForActiveTab();
+    renderAllCanvases();
+  }
+
+  function setLang(lang) {
+    const next = lang === "en" ? "en" : "ja";
+    if (state.lang === next) return;
+    state.lang = next;
+    try {
+      localStorage.setItem("garmin_viewer_lang", next);
+    } catch (_) {}
+    applyI18n();
+    setStatus(t("langChanged"));
+  }
+
   function fmtBytes(n) {
     if (n < 1024) return `${n} B`;
     if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -303,7 +550,7 @@
 
   async function loadTabMeta(tab, forceReload = false) {
     setStatus(`Loading ${tab.fileName}...`);
-    setTabLoading(tab, `読み込み中: ${tab.fileName}`, "FAT・TYP・タイルヘッダを解析しています...", false, true);
+    setTabLoading(tab, t("loadingFile", { name: tab.fileName }), t("loadingMetaSub"), false, true);
     try {
       const url = `/api/map/meta?file=${encodeURIComponent(tab.fileKey)}&reload=${forceReload ? 1 : 0}`;
       const res = await fetch(url);
@@ -463,7 +710,7 @@
       !(fb[2] < visBbox[0] || fb[0] > visBbox[2] || fb[3] < visBbox[1] || fb[1] > visBbox[3]);
     setTabLoading(
       tab,
-      overlapsExisting ? "地図データを読み込み中..." : `読み込み中: ${tab.fileName}`,
+      overlapsExisting ? t("loadingMap") : t("loadingFile", { name: tab.fileName }),
       `bits ${desiredBits} · ${tab.centerLat.toFixed(4)}, ${tab.centerLon.toFixed(4)}`,
       overlapsExisting,
       !overlapsExisting
@@ -630,7 +877,7 @@
       ctx.fillStyle = "#9aa0a6";
       ctx.font = "14px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("Select or drop a Garmin .img file", cssW / 2, cssH / 2);
+      ctx.fillText(t("selectOrDrop"), cssW / 2, cssH / 2);
       ctx.restore();
       return;
     }
@@ -662,7 +909,7 @@
         if (rw >= 4 && rh >= 4) ctx.strokeRect(x1, y1, rw, rh);
       }
       // Subtle centered banner
-      const msg = `広域オーバービュー (${(tab.features.matchingTiles || 0).toLocaleString()} タイル) — ズームインまたはダブルクリックで詳細表示`;
+      const msg = t("overviewBanner", { tiles: (tab.features.matchingTiles || 0).toLocaleString() });
       ctx.font = '600 12px "Yu Gothic UI", "Meiryo", system-ui, sans-serif';
       const tw = ctx.measureText(msg).width + 24;
       const bx = (cssW - tw) / 2;
@@ -1348,7 +1595,7 @@
       el.innerHTML = `
         <span class="tab-icon">${tab.theme === "night" ? "🌙" : "🗺"}</span>
         <span class="tab-title">${tab.fileName}</span>
-        <button class="tab-close" title="タブを閉じる">×</button>
+        <button class="tab-close" title="${t("tabClose")}">×</button>
       `;
       el.addEventListener("click", (e) => {
         if (e.target.classList.contains("tab-close")) {
@@ -1370,7 +1617,7 @@
       const btn = document.createElement("button");
       const isCur = active && active.fileKey === f.key;
       btn.className = `bm-pill ${isCur ? "active" : ""}`;
-      btn.title = `${f.path} (${fmtBytes(f.size)}) — クリックで開く / 中クリックで新タブ`;
+      btn.title = t("bookmarkTitle", { path: f.path, size: fmtBytes(f.size) });
       btn.innerHTML = `<span>${f.name}</span><span class="bm-size">${fmtBytes(f.size)}</span>`;
       btn.addEventListener("click", (e) => {
         openOrSwitchToFile(f, e.ctrlKey);
@@ -1449,7 +1696,7 @@
 
     if (!tab || !tab.meta) {
       updateLoadingUI(tab);
-      $("layers-list").innerHTML = `<div class="muted-note">No map loaded.</div>`;
+      $("layers-list").innerHTML = `<div class="muted-note">${t("noMapLoaded")}</div>`;
       $("bits-selector").innerHTML = "";
       $("typ-list").innerHTML = "";
       $("img-meta-kv").innerHTML = "";
@@ -1577,12 +1824,12 @@
     }
     empty.classList.add("hidden");
     const { lon, lat, hits } = tab.lastInspect;
-    let html = `<div class="muted-note" style="margin-bottom:8px;font-family:var(--font-mono)">📍 ${lat.toFixed(6)}, ${lon.toFixed(6)} (${hits.length}件)</div>`;
+    let html = `<div class="muted-note" style="margin-bottom:8px;font-family:var(--font-mono)">${t("inspectCount", { lat: lat.toFixed(6), lon: lon.toFixed(6), count: hits.length })}</div>`;
     if (!hits.length) {
-      html += `<div class="muted-note">この位置にヒットする地物がありませんでした。</div>`;
+      html += `<div class="muted-note">${t("inspectNoHits")}</div>`;
     }
     for (const h of hits) {
-      const typName = h.typInfo ? h.typInfo.label : "(TYP未定義)";
+      const typName = h.typInfo ? h.typInfo.label : t("typUndefined");
       const extra = h.kind === "polygon" && h.typInfo
         ? `DrawOrder ${h.typInfo.drawOrder} · ${h.vertices} verts`
         : h.kind === "polyline" && h.typInfo
@@ -1698,11 +1945,12 @@
     const sfBox = $("subfiles-list");
     let html = "";
     if (m.subfileSummary && m.subfileSummary.length) {
-      html += `<div class="muted-note" style="margin-bottom:5px">種別サマリー (計 ${(m.subfileTotalCount || m.subfiles.length).toLocaleString()} ファイル)</div>`;
+      html += `<div class="muted-note" style="margin-bottom:5px">${t("subfileSummary", { total: (m.subfileTotalCount || m.subfiles.length).toLocaleString() })}</div>`;
       html += m.subfileSummary
         .map((s) => `<div class="subfile-row"><span>.${s.ext || "(none)"} × ${s.count.toLocaleString()}</span><span>${fmtBytes(s.size)}</span></div>`)
         .join("");
-      html += `<div class="muted-note" style="margin:8px 0 4px">個別一覧${(m.subfileTotalCount || 0) > m.subfiles.length ? ` (先頭 ${m.subfiles.length} 件)` : ""}</div>`;
+      const lim = (m.subfileTotalCount || 0) > m.subfiles.length ? t("subfileListLimit", { shown: m.subfiles.length }) : "";
+      html += `<div class="muted-note" style="margin:8px 0 4px">${t("subfileListHead", { limit: lim })}</div>`;
     }
     html += m.subfiles
       .map((sf) => `<div class="subfile-row"><span>${sf.name}</span><span>${fmtBytes(sf.size)}</span></div>`)
@@ -1733,7 +1981,7 @@
     const btn = $("btn-wm-zen");
     if (btn) {
       btn.classList.toggle("active", enabled);
-      btn.textContent = enabled ? "✕ 通常表示" : "⛶ 地図のみ";
+      btn.textContent = enabled ? t("wmZenExit") : t("wmZenEnter");
     }
     if (enabled && !elDrawer.classList.contains("hidden")) {
       elDrawer.classList.add("hidden");
@@ -1786,7 +2034,7 @@
       const lon = parseFloat(coordMatch[2]);
       elOmniDrop.innerHTML = `
         <div class="omni-item" data-lat="${lat}" data-lon="${lon}">
-          <span class="omni-item-main">📍 座標へ移動: ${lat.toFixed(5)}, ${lon.toFixed(5)}</span>
+          <span class="omni-item-main">${t("omniJump", { lat: lat.toFixed(5), lon: lon.toFixed(5) })}</span>
           <span class="omni-item-sub">Enter</span>
         </div>
       `;
@@ -1802,7 +2050,7 @@
       const data = await res.json();
       const hits = data.results || [];
       if (!hits.length) {
-        elOmniDrop.innerHTML = `<div class="omni-item"><span class="omni-item-sub">「${q}」に一致するラベルが見つかりません</span></div>`;
+        elOmniDrop.innerHTML = `<div class="omni-item"><span class="omni-item-sub">${t("omniNoMatch", { q })}</span></div>`;
         elOmniDrop.classList.remove("hidden");
         return;
       }
@@ -1851,7 +2099,7 @@
         if (state.files.length) {
           createTab(state.files[0]);
         } else {
-          setStatus("No .img files found — drag & drop a .img file or click 「📂 開く」");
+          setStatus(t("noImgFiles"));
           renderAllCanvases();
         }
       }
@@ -1930,12 +2178,17 @@
     btn.addEventListener("click", () => setViewMode(btn.dataset.mode));
   });
 
+  // Language switcher (JP / EN)
+  document.querySelectorAll(".lang-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setLang(btn.dataset.lang));
+  });
+
   // Sync View toggle
   function toggleSyncView() {
     state.syncView = !state.syncView;
     const btn = $("btn-sync-view");
     if (btn) btn.classList.toggle("night-active", state.syncView);
-    setStatus(state.syncView ? "🔗 位置同期 ON（.img 切替時にエリア・縮尺を保持）" : "位置同期 OFF（各タブ独立）");
+    setStatus(state.syncView ? t("syncOn") : t("syncOff"));
   }
   $("btn-sync-view").addEventListener("click", toggleSyncView);
 
@@ -2201,6 +2454,8 @@
       setZenMode(false);
     } else if (e.key === "s" || e.key === "S") {
       toggleSyncView();
+    } else if (e.key === "l" || e.key === "L") {
+      setLang(state.lang === "ja" ? "en" : "ja");
     } else if (e.key === "d" || e.key === "D") toggleTheme();
     else if (e.key === "m" || e.key === "M") {
       const order = ["browser", "fenix8", "split"];
@@ -2244,6 +2499,7 @@
   });
 
   // ===== Boot =====
+  applyI18n();
   updateWatchRigScale();
   refreshFileList(true);
 })();
