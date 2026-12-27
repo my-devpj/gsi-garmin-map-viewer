@@ -19,6 +19,7 @@
     viewMode: "browser", // 'browser' (GSI Web Map) | 'fenix8' | 'split'
     watchScale: 1,
     lineScaleMode: "auto", // 'auto' | 'fenix2x' | 'bmp05x' | 'raw'
+    syncView: true, // Preserve camera (lon/lat/scale) when switching between overlapping .img tabs
     zenMode: false,
     showCrosshair: true,
     typFilterKind: "all",
@@ -125,12 +126,60 @@
   }
 
   // ===== Tab Lifecycle & Asset Preparation =====
+  function isCameraInsideBbox(lon, lat, bbox, margin = 0.02) {
+    if (!bbox || bbox.length < 4) return false;
+    return (
+      lon >= bbox[0] - margin &&
+      lon <= bbox[2] + margin &&
+      lat >= bbox[1] - margin &&
+      lat <= bbox[3] + margin
+    );
+  }
+
+  function applyCameraIfInBbox(targetTab, srcCam) {
+    if (!state.syncView || !srcCam || !targetTab || !targetTab.meta) return false;
+    if (!isCameraInsideBbox(srcCam.lon, srcCam.lat, targetTab.meta.bbox)) return false;
+    targetTab.centerLon = srcCam.lon;
+    targetTab.centerLat = srcCam.lat;
+    targetTab.pxPerDegLat = srcCam.scale;
+    return true;
+  }
+
+  function activateTab(targetTab) {
+    if (!targetTab) return;
+    const prevTab = getActiveTab();
+    const prevCam = prevTab && prevTab.meta
+      ? { lon: prevTab.centerLon, lat: prevTab.centerLat, scale: prevTab.pxPerDegLat }
+      : null;
+
+    state.activeTabId = targetTab.id;
+    let synced = false;
+    if (prevTab && prevTab.id !== targetTab.id && prevCam) {
+      synced = applyCameraIfInBbox(targetTab, prevCam);
+    }
+
+    renderTabs();
+    renderBookmarks();
+    syncUIForActiveTab();
+    renderAllCanvases();
+    if (synced && needsFeatureRefetch(targetTab)) {
+      fetchFeaturesForTab(targetTab, true);
+    }
+  }
+
   function createTab(fileInfo) {
+    const prevTab = getActiveTab();
+    const pendingSyncCamera =
+      state.syncView && prevTab && prevTab.meta
+        ? { lon: prevTab.centerLon, lat: prevTab.centerLat, scale: prevTab.pxPerDegLat }
+        : null;
+
     const tab = {
       id: state.nextTabId++,
       fileKey: fileInfo.key,
       fileName: fileInfo.name,
       meta: null,
+      pendingSyncCamera,
       assets: {
         polyPatternsDay: new Map(),
         polyPatternsNight: new Map(),
@@ -139,7 +188,7 @@
         pointImgsDay: new Map(),
         pointImgsNight: new Map(),
       },
-      theme: "day", // 'day' | 'night'
+      theme: prevTab ? prevTab.theme : "day", // inherit Day/Night when opening for comparison
       centerLon: 137.6868,
       centerLat: 36.2083,
       pxPerDegLat: 16000,
@@ -229,7 +278,11 @@
       }
 
       if (!wasLoaded) {
-        fitTabToBbox(tab, false, true);
+        const synced = applyCameraIfInBbox(tab, tab.pendingSyncCamera);
+        tab.pendingSyncCamera = null;
+        if (!synced) {
+          fitTabToBbox(tab, false, true);
+        }
         pushHistory(tab);
       }
 
@@ -1234,11 +1287,7 @@
           closeTab(tab.id);
           return;
         }
-        state.activeTabId = tab.id;
-        renderTabs();
-        renderBookmarks();
-        syncUIForActiveTab();
-        renderAllCanvases();
+        activateTab(tab);
       });
       elTabs.appendChild(el);
     }
@@ -1276,11 +1325,7 @@
   function openOrSwitchToFile(f, forceNewTab = false) {
     const existing = state.tabs.find((t) => t.fileKey === f.key);
     if (existing && !forceNewTab) {
-      state.activeTabId = existing.id;
-      renderTabs();
-      renderBookmarks();
-      syncUIForActiveTab();
-      renderAllCanvases();
+      activateTab(existing);
     } else {
       createTab(f);
     }
@@ -1815,6 +1860,15 @@
     btn.addEventListener("click", () => setViewMode(btn.dataset.mode));
   });
 
+  // Sync View toggle
+  function toggleSyncView() {
+    state.syncView = !state.syncView;
+    const btn = $("btn-sync-view");
+    if (btn) btn.classList.toggle("night-active", state.syncView);
+    setStatus(state.syncView ? "🔗 位置同期 ON（.img 切替時にエリア・縮尺を保持）" : "位置同期 OFF（各タブ独立）");
+  }
+  $("btn-sync-view").addEventListener("click", toggleSyncView);
+
   // Theme toggle
   $("btn-theme").addEventListener("click", toggleTheme);
 
@@ -2075,6 +2129,8 @@
       setZenMode(!state.zenMode);
     } else if (e.key === "Escape" && state.zenMode) {
       setZenMode(false);
+    } else if (e.key === "s" || e.key === "S") {
+      toggleSyncView();
     } else if (e.key === "d" || e.key === "D") toggleTheme();
     else if (e.key === "m" || e.key === "M") {
       const order = ["browser", "fenix8", "split"];

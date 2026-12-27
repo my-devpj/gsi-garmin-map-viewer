@@ -53,6 +53,12 @@
         <button class="seg-btn" data-mode="split" title="Web地図 + Fenix 8 同期2画面表示 (3)">◫ 2画面</button>
       </div>
 
+      <!-- Sync View (preserve area & zoom across .img switches) -->
+      <button id="btn-sync-view" class="action-pill night-active" title="別 .img に切り替えても表示エリア・縮尺を保持（範囲外は自動調整） (S)">
+        <span>🔗</span>
+        <span>位置同期</span>
+      </button>
+
       <!-- Day / Night AMOLED Toggle -->
       <button id="btn-theme" class="action-pill" title="Day / Night 切替 (D)">
         <span id="theme-icon">☀</span>
@@ -312,7 +318,7 @@
     <footer id="status-bar">
       <span id="status-left">Loading...</span>
       <span id="status-center"></span>
-      <span id="status-right">Shortcuts: [1/2/3] Mode · [F] 地図のみ · [D] Day/Night · [I] Panel · [R] Reload</span>
+      <span id="status-right">Shortcuts: [1/2/3] Mode · [S] 位置同期 · [F] 地図のみ · [D] Day/Night · [R] Reload</span>
     </footer>
   </div>
 

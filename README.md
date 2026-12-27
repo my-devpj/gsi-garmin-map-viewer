@@ -84,6 +84,7 @@ python server.py --port 8765 --no-browser
 |---|---|
 | `1` / `2` / `3` | 表示モード切替（`1`: Web地図 / `2`: Fenix 8 / `3`: 2画面） |
 | `F` | `⛶ 地図のみ`（全画面の四角い地図ボックス表示）ON/OFF |
+| `S` | `🔗 位置同期`（`.img` 切替時に表示エリア・縮尺を保持）ON/OFF |
 | `D` | Day / Night AMOLED テーマ切替 |
 | `R` | 現在タブの `.img` をディスクから再読み込み |
 | `G` | TRE Subdivision 分割グリッド表示 ON/OFF |
