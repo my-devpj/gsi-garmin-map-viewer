@@ -159,7 +159,10 @@ class MapStore:
         # Parse outside lock so other files remain responsive
         img_map = GarminImgMap(path)
         with self._lock:
+            old = self._cache.get(cache_key)
             self._cache[cache_key] = (mtime_ns, size, img_map)
+        if old is not None and old[2] is not img_map:
+            old[2].close()
         return img_map
 
 
@@ -256,8 +259,10 @@ def make_handler(store: MapStore):
                     if not file_key:
                         self._send_error_json("Missing 'file' parameter")
                         return
+                    near_lon = float(qs["lon"][0]) if "lon" in qs else None
+                    near_lat = float(qs["lat"][0]) if "lat" in qs else None
                     img_map = store.get_map(file_key)
-                    hits = img_map.search_labels(q)
+                    hits = img_map.search_labels(q, near_lon=near_lon, near_lat=near_lat)
                     self._send_json({"results": hits})
                     return
 

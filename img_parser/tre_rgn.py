@@ -208,6 +208,57 @@ class Subdivision:
 
 
 @dataclass
+class TileHeaderSummary:
+    """Lightweight TRE header summary (parsed from first ~154 bytes without loading RGN/LBL)."""
+    name: str
+    map_id: int
+    draw_priority: int
+    transparent: bool
+    bbox: Tuple[float, float, float, float]  # (west, south, east, north)
+    mps_name: str = ""
+    is_gmp: bool = False
+
+
+def parse_tre_header_summary(
+    name: str,
+    tre_head: bytes,
+    tre_base: int = 0,
+    mps_name: str = "",
+    is_gmp: bool = False,
+) -> TileHeaderSummary:
+    """Parse only the fixed TRE header fields (bbox, priority, flags) for fast indexing."""
+    if len(tre_head) < tre_base + 0x45:
+        raise ValueError(f"TRE header too short in tile {name}")
+    tre_hlen = struct.unpack_from("<H", tre_head, tre_base)[0]
+    locked = tre_head[tre_base + 0x0D]
+    if locked:
+        raise ValueError(
+            f"Tile {name} is locked/encrypted (0x{locked:02x}); only unencrypted IMG is supported."
+        )
+    north = _s24(tre_head, tre_base + 0x15) * _UNIT_TO_DEG
+    east = _s24(tre_head, tre_base + 0x18) * _UNIT_TO_DEG
+    south = _s24(tre_head, tre_base + 0x1B) * _UNIT_TO_DEG
+    west = _s24(tre_head, tre_base + 0x1E) * _UNIT_TO_DEG
+    poi_flags = tre_head[tre_base + 0x3F]
+    transparent = bool(poi_flags & 0x02)
+    draw_priority = _u24(tre_head, tre_base + 0x40)
+    map_id = (
+        struct.unpack_from("<I", tre_head, tre_base + 0x74)[0]
+        if tre_hlen >= 120 and len(tre_head) >= tre_base + 0x78
+        else 0
+    )
+    return TileHeaderSummary(
+        name=name,
+        map_id=map_id,
+        draw_priority=draw_priority,
+        transparent=transparent,
+        bbox=(west, south, east, north),
+        mps_name=mps_name,
+        is_gmp=is_gmp,
+    )
+
+
+@dataclass
 class TileData:
     name: str
     map_id: int
@@ -222,8 +273,26 @@ class TileData:
     rgn_s3_off: int
     rgn_s4_off: int
     lbl: Optional[LblParser]
+    net_data: Optional[bytes] = None
+    net_s1_off: int = 0
+    net_s1_len: int = 0
+    net_mult: int = 1
     mps_name: str = ""
     _decoded_cache: Dict[int, Dict[str, list]] = field(default_factory=dict)
+
+    def _resolve_road_label(self, raw_off: int, is_net: bool) -> str:
+        if not self.lbl or not raw_off:
+            return ""
+        if not is_net:
+            return self.lbl.get_label(raw_off, is_poi_prop=False)
+        # Resolve road name via NET Section 1 -> first 3 bytes = LBL Section 1 offset
+        if self.net_data and self.net_s1_len > 0:
+            off = self.net_s1_off + raw_off * self.net_mult
+            if off + 3 <= self.net_s1_off + self.net_s1_len and off + 3 <= len(self.net_data):
+                lbl_ptr = _u24(self.net_data, off) & 0x3FFFFF
+                if lbl_ptr:
+                    return self.lbl.get_label(lbl_ptr, is_poi_prop=False)
+        return ""
 
     def decode_subdiv(self, subdiv: Subdivision) -> Dict[str, list]:
         """Decode all standard & extended primitives in one subdivision (cached)."""
@@ -324,9 +393,7 @@ class TileData:
                             rgn, p, bs_len, bs_info, lon0, lat0, shift, extra_bit=extra_bit
                         )
                         p += bs_len
-                        text = ""
-                        if lbl and lbl_off and not net_flag:
-                            text = lbl.get_label(lbl_off, is_poi_prop=False)
+                        text = self._resolve_road_label(lbl_off, net_flag) if lbl_off else ""
                         item = {"t": f"0x{prim_type:x}", "c": coords}
                         if text:
                             item["l"] = text
@@ -445,6 +512,8 @@ def parse_tre_rgn(
     tre_base: int = 0,
     rgn_base: int = 0,
     mps_name: str = "",
+    net_data: Optional[bytes] = None,
+    net_base: int = 0,
 ) -> TileData:
     """Parse TRE + RGN subfiles for one map tile (PDF pages 29-30, 34-48)."""
     tre_hlen = struct.unpack_from("<H", tre_data, tre_base)[0]
@@ -570,6 +639,12 @@ def parse_tre_rgn(
     for sd in all_subdivs:
         subdivs_by_bits.setdefault(sd.bits, []).append(sd)
 
+    net_s1_off = net_s1_len = 0
+    net_mult = 1
+    if net_data and len(net_data) >= net_base + 0x1E:
+        net_s1_off, net_s1_len = struct.unpack_from("<II", net_data, net_base + 0x15)
+        net_mult = 1 << net_data[net_base + 0x1D]
+
     return TileData(
         name=name,
         map_id=map_id,
@@ -584,5 +659,9 @@ def parse_tre_rgn(
         rgn_s3_off=rs3_off,
         rgn_s4_off=rs4_off,
         lbl=lbl_parser,
+        net_data=net_data,
+        net_s1_off=net_s1_off,
+        net_s1_len=net_s1_len,
+        net_mult=net_mult,
         mps_name=mps_name,
     )

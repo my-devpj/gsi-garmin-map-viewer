@@ -27,7 +27,7 @@
 
 ## 主な特徴
 
-- **完全ゼロ依存**：Python 3 標準ライブラリのみ + Vanilla HTML5 Canvas / CSS / ES6 JavaScript（`pip install`・Node.js 不要、Windows / macOS / Linux 対応）
+- **完全ゼロ依存＆4 GB 級全国 `.img` 対応**：Python 3 標準ライブラリのみ + Vanilla HTML5 Canvas / CSS / ES6 JavaScript（`pip install`・Node.js 不要、Windows / macOS / Linux 対応）。オンデマンド遅延ブロック読み込み＋LRU タイルキャッシュにより、**4 GB 級・2,000 タイル超の日本全国版 `.img`** でも 1 秒未満・低メモリで起動・閲覧可能（広域ズーム時はタイル被覆オーバービュー表示に対応）
 - **3つの表示モード（`1` / `2` / `3` キーで即切替）**：
   - **🗺 Web地図（デフォルト）**：地理院地図 Web 版ライクな広い四角い地図ボックス表示。上部バーと右パネルを隠して純粋な全画面地図にできる **`⛶ 地図のみ`**（`F` キー）対応
   - **⌚ Fenix 8**：454×454 px 円形 AMOLED＋チタンベゼル＋操作可能な側面 5 ボタン（`LIGHT` / `UP +` / `DN −` / `START` / `BACK`）＋実機サイズ感を確認できる **`実寸風` / `0.75×` / `1:1` / `1.25×`** 切替
@@ -100,7 +100,7 @@ python server.py --port 8765 --no-browser
 |---|---|
 | `server.py` | ゼロ依存 `ThreadingHTTPServer` + REST API（gzip / mtime キャッシュ / 地名検索 / アップロード / パス制限） |
 | `img_parser/container.py` | IMG FAT コンテナ展開（XOR 対応）・MPS 解析・GMP オフセット抽出 |
-| `img_parser/tre_rgn.py` | TRE（Section 1/2/7）＋ RGN（標準 Sec 1 / 拡張 Sec 2–4）＋ ビットストリーム差分デコーダ |
+| `img_parser/tre_rgn.py` | TRE（Section 1/2/7）＋ RGN（標準 Sec 1 / 拡張 Sec 2–4）＋ `.NET` 道路名解決 ＋ ビットストリーム差分デコーダ |
 | `img_parser/lbl.py` | LBL デコーダ（CP932 / UTF-8 65001 / CP1252 / 6-bit、Sec 6 POI プロパティ間接参照対応） |
 | `img_parser/typ.py` | TYP パーサ（Sec 1–7：BGR、4-bit alpha POI、32×32 / 32×H パターン、描画順、純 Python PNG 生成） |
 | `static/` | `index.html` / `style.css` / `app.js`（Web地図・Fenix 8・2画面 UI ＆ HTML5 Canvas レンダラ） |

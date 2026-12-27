@@ -62,7 +62,8 @@
   function fmtBytes(n) {
     if (n < 1024) return `${n} B`;
     if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   }
 
   function loadImage(dataUrl) {
@@ -228,7 +229,7 @@
       }
 
       if (!wasLoaded) {
-        fitTabToBbox(tab, false);
+        fitTabToBbox(tab, false, true);
         pushHistory(tab);
       }
 
@@ -254,9 +255,32 @@
     }
   }
 
-  function fitTabToBbox(tab, recordHistory = true) {
+  function fitTabToBbox(tab, recordHistory = true, smartInitial = false) {
     if (!tab.meta) return;
     const [w, s, e, n] = tab.meta.bbox;
+
+    // For huge nationwide multi-GB maps (> 64 tiles), start at a crisp regional zoom
+    // so vector detail renders immediately instead of landing in zoomed-out overview mode.
+    if (smartInitial && tab.meta.tileCount > 64) {
+      let lon = (w + e) / 2;
+      let lat = (s + n) / 2;
+      // If Tokyo is inside the map extent, start near central Tokyo; else use median tile center
+      if (w <= 139.767 && 139.767 <= e && s <= 35.681 && 35.681 <= n) {
+        lon = 139.7671;
+        lat = 35.6812;
+      } else if (tab.meta.tileFootprint && tab.meta.tileFootprint.length) {
+        const fp = tab.meta.tileFootprint;
+        const mid = fp[fp.length >> 1];
+        lon = (mid[0] + mid[2]) / 2;
+        lat = (mid[1] + mid[3]) / 2;
+      }
+      tab.centerLon = lon;
+      tab.centerLat = lat;
+      tab.pxPerDegLat = 6000;
+      if (recordHistory) pushHistory(tab);
+      return;
+    }
+
     tab.centerLon = (w + e) / 2;
     tab.centerLat = (s + n) / 2;
     const cosLat = Math.cos((tab.centerLat * Math.PI) / 180);
@@ -265,8 +289,7 @@
       : 454;
     const spanLat = Math.max(n - s, 0.005);
     const spanLonAdj = Math.max((e - w) * cosLat, 0.005);
-    // Start slightly zoomed in (~1.25x of tile fit) so detail looks crisp immediately
-    tab.pxPerDegLat = (refSize * 0.92) / Math.max(spanLat, spanLonAdj);
+    tab.pxPerDegLat = Math.max(15, (refSize * 0.92) / Math.max(spanLat, spanLonAdj));
     if (recordHistory) pushHistory(tab);
   }
 
@@ -499,6 +522,43 @@
     // Collect labels to render on top after all vector layers (Garmin draws labels above lines/polygons)
     const pendingLineLabels = [];
     const pendingPointLabels = [];
+
+    // ===== 0. Nationwide Tile Footprint Overview (when zoomed out over > 48 tiles) =====
+    if (tab.features && tab.features.overviewOnly && tab.meta.tileFootprint) {
+      ctx.save();
+      ctx.fillStyle = isNight ? "rgba(78, 142, 255, 0.22)" : "rgba(59, 130, 246, 0.18)";
+      ctx.strokeStyle = isNight ? "rgba(138, 180, 248, 0.55)" : "rgba(37, 99, 235, 0.45)";
+      ctx.lineWidth = 0.8;
+      for (const box of tab.meta.tileFootprint) {
+        const x1 = proj.toX(box[0]);
+        const y1 = proj.toY(box[3]);
+        const x2 = proj.toX(box[2]);
+        const y2 = proj.toY(box[1]);
+        if (x2 < -2 || x1 > cssW + 2 || y2 < -2 || y1 > cssH + 2) continue;
+        const rw = Math.max(1, x2 - x1);
+        const rh = Math.max(1, y2 - y1);
+        ctx.fillRect(x1, y1, rw, rh);
+        if (rw >= 4 && rh >= 4) ctx.strokeRect(x1, y1, rw, rh);
+      }
+      // Subtle centered banner
+      const msg = `広域オーバービュー (${(tab.features.matchingTiles || 0).toLocaleString()} タイル) — ズームインまたはダブルクリックで詳細表示`;
+      ctx.font = '600 12px "Yu Gothic UI", "Meiryo", system-ui, sans-serif';
+      const tw = ctx.measureText(msg).width + 24;
+      const bx = (cssW - tw) / 2;
+      const by = isFenix ? 68 : 56;
+      ctx.fillStyle = "rgba(20, 22, 28, 0.86)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, 28, 14);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(138, 180, 248, 0.5)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#e8eaed";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(msg, cssW / 2, by + 14);
+      ctx.restore();
+    }
 
     if (tab.features && tab.features.layers) {
       const visibleLayers = tab.features.layers.filter((ly) => tab.layerVisible.get(ly.priority));
@@ -1127,7 +1187,7 @@
       const anchorLat = before.toLat(my);
 
       const factor = e.deltaY < 0 ? 1.28 : 1 / 1.28;
-      tab.pxPerDegLat = Math.max(400, Math.min(2500000, tab.pxPerDegLat * factor));
+      tab.pxPerDegLat = Math.max(15, Math.min(2500000, tab.pxPerDegLat * factor));
 
       // Keep cursor anchor point fixed
       const cosLat = Math.cos((tab.centerLat * Math.PI) / 180);
@@ -1147,7 +1207,7 @@
 
   function zoomByFactor(tab, factor) {
     if (!tab) return;
-    tab.pxPerDegLat = Math.max(400, Math.min(2500000, tab.pxPerDegLat * factor));
+    tab.pxPerDegLat = Math.max(15, Math.min(2500000, tab.pxPerDegLat * factor));
     pushHistory(tab);
     renderAllCanvases();
     scheduleFeatureFetch(tab, 50);
@@ -1283,6 +1343,11 @@
       return;
     }
 
+    if (tab.features) {
+      $("status-perf").textContent = `${tab.features.bits}b · ${tab.features.queryMs} ms`;
+    } else if (tab.meta.loadMs != null) {
+      $("status-perf").textContent = `Meta ${tab.meta.loadMs} ms`;
+    }
     renderLayersPanel(tab);
     renderBitsSelector(tab);
     renderTypPanel(tab);
@@ -1505,18 +1570,29 @@
     const [w, s, e, n] = m.bbox;
     $("img-meta-kv").innerHTML = `
       <span class="kv-k">Description</span><span class="kv-v">${m.description || "-"}</span>
+      <span class="kv-k">File Size</span><span class="kv-v">${m.fileSize ? fmtBytes(m.fileSize) : "-"}</span>
+      <span class="kv-k">Block Size</span><span class="kv-v">${m.blockSize ? fmtBytes(m.blockSize) : "-"}</span>
       <span class="kv-k">Mapset</span><span class="kv-v">${m.mapsetName || "-"}</span>
       <span class="kv-k">FID / PID</span><span class="kv-v">${m.typ.fid} / ${m.typ.pid}</span>
       <span class="kv-k">Codepage</span><span class="kv-v">${m.codepages.join(", ") || m.typ.codepage}</span>
-      <span class="kv-k">Tiles</span><span class="kv-v">${m.tileCount}</span>
+      <span class="kv-k">Tiles</span><span class="kv-v">${m.tileCount.toLocaleString()}</span>
       <span class="kv-k">Layers</span><span class="kv-v">${m.layers.length}</span>
       <span class="kv-k">BBox W/E</span><span class="kv-v">${w.toFixed(4)} .. ${e.toFixed(4)}</span>
       <span class="kv-k">BBox S/N</span><span class="kv-v">${s.toFixed(4)} .. ${n.toFixed(4)}</span>
     `;
     const sfBox = $("subfiles-list");
-    sfBox.innerHTML = m.subfiles
+    let html = "";
+    if (m.subfileSummary && m.subfileSummary.length) {
+      html += `<div class="muted-note" style="margin-bottom:5px">種別サマリー (計 ${(m.subfileTotalCount || m.subfiles.length).toLocaleString()} ファイル)</div>`;
+      html += m.subfileSummary
+        .map((s) => `<div class="subfile-row"><span>.${s.ext || "(none)"} × ${s.count.toLocaleString()}</span><span>${fmtBytes(s.size)}</span></div>`)
+        .join("");
+      html += `<div class="muted-note" style="margin:8px 0 4px">個別一覧${(m.subfileTotalCount || 0) > m.subfiles.length ? ` (先頭 ${m.subfiles.length} 件)` : ""}</div>`;
+    }
+    html += m.subfiles
       .map((sf) => `<div class="subfile-row"><span>${sf.name}</span><span>${fmtBytes(sf.size)}</span></div>`)
       .join("");
+    sfBox.innerHTML = html;
   }
 
   function switchDrawerTab(name) {
@@ -1605,7 +1681,9 @@
     }
 
     try {
-      const res = await fetch(`/api/map/search?file=${encodeURIComponent(tab.fileKey)}&q=${encodeURIComponent(q)}`);
+      const res = await fetch(
+        `/api/map/search?file=${encodeURIComponent(tab.fileKey)}&q=${encodeURIComponent(q)}&lon=${tab.centerLon.toFixed(5)}&lat=${tab.centerLat.toFixed(5)}`
+      );
       const data = await res.json();
       const hits = data.results || [];
       if (!hits.length) {
