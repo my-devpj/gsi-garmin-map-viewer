@@ -53,6 +53,9 @@
   const elFenixHud = $("fenix-hud");
   const elDrawer = $("inspector-drawer");
   const elDropOverlay = $("drop-overlay");
+  const elMapLoading = $("map-loading");
+  const elLoadingTitle = $("loading-title");
+  const elLoadingSub = $("loading-sub");
   const elFileModal = $("file-modal");
   const elModalFiles = $("modal-files-list");
 
@@ -123,6 +126,45 @@
       return `${m}m`;
     }
     return rawText;
+  }
+
+  // ===== Loading Overlay Helper =====
+  let loadingDelayTimer = null;
+
+  function updateLoadingUI(tab) {
+    if (loadingDelayTimer) {
+      clearTimeout(loadingDelayTimer);
+      loadingDelayTimer = null;
+    }
+    const active = getActiveTab();
+    if (!active || (tab && tab.id !== active.id)) {
+      if (!active) elMapLoading.classList.add("hidden");
+      return;
+    }
+    if (!active.loadingState) {
+      elMapLoading.classList.add("hidden");
+      return;
+    }
+    const { title, sub, subtle, immediate } = active.loadingState;
+    const show = () => {
+      const cur = getActiveTab();
+      if (!cur || !cur.loadingState) return;
+      elLoadingTitle.textContent = cur.loadingState.title;
+      elLoadingSub.textContent = cur.loadingState.sub || "";
+      elMapLoading.classList.toggle("mode-subtle", !!cur.loadingState.subtle);
+      elMapLoading.classList.remove("hidden");
+    };
+    if (immediate) {
+      show();
+    } else {
+      // Delay subtle indicator slightly so fast (<120ms) queries never flicker
+      loadingDelayTimer = setTimeout(show, 120);
+    }
+  }
+
+  function setTabLoading(tab, title, sub = "", subtle = false, immediate = true) {
+    tab.loadingState = title ? { title, sub, subtle, immediate } : null;
+    updateLoadingUI(tab);
   }
 
   // ===== Tab Lifecycle & Asset Preparation =====
@@ -201,6 +243,7 @@
       fetchedSubdivs: false,
       fetchToken: 0,
       fetchTimer: null,
+      loadingState: null,
       history: [],
       historyIdx: -1,
       lastInspect: null,
@@ -260,6 +303,7 @@
 
   async function loadTabMeta(tab, forceReload = false) {
     setStatus(`Loading ${tab.fileName}...`);
+    setTabLoading(tab, `読み込み中: ${tab.fileName}`, "FAT・TYP・タイルヘッダを解析しています...", false, true);
     try {
       const url = `/api/map/meta?file=${encodeURIComponent(tab.fileKey)}&reload=${forceReload ? 1 : 0}`;
       const res = await fetch(url);
@@ -304,6 +348,7 @@
       }
       await fetchFeaturesForTab(tab, true);
     } catch (err) {
+      setTabLoading(tab, null);
       setStatus(`Error: ${err.message}`);
     }
   }
@@ -409,6 +454,21 @@
     if (!tab.meta) return;
     const token = ++tab.fetchToken;
     const desiredBits = tab.lockedBits ?? chooseBitsForScale(tab.pxPerDegLat, tab.meta.availableBits);
+    const visBbox = getActiveViewportBbox(tab, 1.0);
+    const fb = tab.fetchedBbox;
+    const overlapsExisting =
+      !!tab.features &&
+      !tab.features.overviewOnly &&
+      !!fb &&
+      !(fb[2] < visBbox[0] || fb[0] > visBbox[2] || fb[3] < visBbox[1] || fb[1] > visBbox[3]);
+    setTabLoading(
+      tab,
+      overlapsExisting ? "地図データを読み込み中..." : `読み込み中: ${tab.fileName}`,
+      `bits ${desiredBits} · ${tab.centerLat.toFixed(4)}, ${tab.centerLon.toFixed(4)}`,
+      overlapsExisting,
+      !overlapsExisting
+    );
+
     const padBbox = getActiveViewportBbox(tab, 1.85);
     // Clamp padded bbox slightly around map bbox to avoid over-querying
     const [mw, ms, me, mn] = tab.meta.bbox;
@@ -437,6 +497,7 @@
       tab.fetchedBbox = [w, s, e, n];
       tab.fetchedBits = data.bits;
       tab.fetchedSubdivs = state.options.subdivs;
+      setTabLoading(tab, null);
 
       if (tab.id === state.activeTabId) {
         $("status-perf").textContent = `${data.bits}b · ${data.queryMs} ms`;
@@ -445,6 +506,7 @@
         renderAllCanvases();
       }
     } catch (err) {
+      if (token === tab.fetchToken) setTabLoading(tab, null);
       if (tab.id === state.activeTabId) {
         setStatus(`Query error: ${err.message}`);
       }
@@ -1380,6 +1442,7 @@
     if (wmSel && tab) wmSel.value = tab.fileKey;
 
     if (!tab || !tab.meta) {
+      updateLoadingUI(tab);
       $("layers-list").innerHTML = `<div class="muted-note">No map loaded.</div>`;
       $("bits-selector").innerHTML = "";
       $("typ-list").innerHTML = "";
@@ -1400,6 +1463,7 @@
     renderInspectPanel(tab);
     updateViewportStats(tab);
     updateOmnibarFromTab(tab);
+    updateLoadingUI(tab);
   }
 
   function renderLayersPanel(tab) {

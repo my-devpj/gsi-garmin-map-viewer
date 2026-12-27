@@ -184,6 +184,17 @@
           </div>
         </section>
 
+        <!-- Loading Indicator (centered card on cold load, subtle top pill on incremental fetch) -->
+        <div id="map-loading" class="map-loading hidden" aria-live="polite">
+          <div class="loading-pill">
+            <span class="loading-spinner" aria-hidden="true"></span>
+            <div class="loading-texts">
+              <div id="loading-title" class="loading-title">地図データを読み込み中...</div>
+              <div id="loading-sub" class="loading-sub"></div>
+            </div>
+          </div>
+        </div>
+
         <!-- Drag & Drop Overlay -->
         <div id="drop-overlay" class="drop-overlay hidden">
           <div class="drop-card">
